@@ -26,7 +26,12 @@ export async function uploadFile(
   const { error: uploadError } = await supabase.storage
     .from(STORAGE_BUCKET)
     .upload(storagePath, file);
-  if (uploadError) throw uploadError;
+  if (uploadError) {
+    if (/maximum allowed size|too large/i.test(uploadError.message)) {
+      throw new Error(`"${file.name}" é maior que o tamanho máximo permitido por arquivo.`);
+    }
+    throw uploadError;
+  }
 
   const { data, error } = await supabase
     .from("files")

@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "../ui/Toast";
 import { Topbar } from "./Topbar";
 import { FileGrid } from "../../features/files/FileGrid";
 import { UploadDropzone } from "../../features/files/UploadDropzone";
@@ -30,10 +31,15 @@ export function MainArea({
   );
   const queryClient = useQueryClient();
   const { viewMode } = useViewMode();
+  const showToast = useToast();
 
   async function handleUpload(fileList: FileList) {
-    for (const file of Array.from(fileList)) {
-      await uploadFile(file, currentFolderId, ownerId);
+    try {
+      for (const file of Array.from(fileList)) {
+        await uploadFile(file, currentFolderId, ownerId);
+      }
+    } catch (error) {
+      showToast("error", error instanceof Error ? error.message : "Não foi possível enviar o arquivo.");
     }
     queryClient.invalidateQueries({ queryKey: ["files", currentFolderId] });
     queryClient.invalidateQueries({ queryKey: ["storageUsage"] });

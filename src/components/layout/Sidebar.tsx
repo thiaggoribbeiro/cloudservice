@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "../ui/Toast";
 import { StorageUsageIndicator } from "../../features/storageUsage/StorageUsageIndicator";
 import { CreateFolderDialog } from "../../features/folders/CreateFolderDialog";
 import { uploadFile, uploadFolderFiles } from "../../features/files/fileApi";
@@ -113,6 +114,7 @@ export function Sidebar({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
+  const showToast = useToast();
 
   useEffect(() => {
     folderInputRef.current?.setAttribute("webkitdirectory", "");
@@ -149,14 +151,22 @@ export function Sidebar({
   }
 
   async function handleFilesSelected(fileList: FileList) {
-    for (const file of Array.from(fileList)) {
-      await uploadFile(file, uploadTargetFolderId, userId);
+    try {
+      for (const file of Array.from(fileList)) {
+        await uploadFile(file, uploadTargetFolderId, userId);
+      }
+    } catch (error) {
+      showToast("error", error instanceof Error ? error.message : "Não foi possível enviar o arquivo.");
     }
     invalidateAfterUpload();
   }
 
   async function handleFolderSelected(fileList: FileList) {
-    await uploadFolderFiles(fileList, uploadTargetFolderId, userId);
+    try {
+      await uploadFolderFiles(fileList, uploadTargetFolderId, userId);
+    } catch (error) {
+      showToast("error", error instanceof Error ? error.message : "Não foi possível enviar a pasta.");
+    }
     invalidateAfterUpload();
   }
 
