@@ -21,6 +21,9 @@ import { PreviewModal } from "./PreviewModal";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FileThumbnail } from "./FileThumbnail";
 import type { ViewMode } from "./viewMode";
+import { DropDiv } from "./UploadDropzone";
+import { useUploader } from "./uploadProgress";
+import type { UploadEntry } from "./fileApi";
 
 type ActiveDialog =
   | { kind: "rename-folder"; folder: Folder }
@@ -190,6 +193,7 @@ function GridTile({
   onActivate,
   activateOnClick,
   actions,
+  onDropEntries,
 }: {
   mode: Exclude<ViewMode, "details">;
   name: string;
@@ -204,6 +208,7 @@ function GridTile({
   onActivate: () => void;
   activateOnClick: boolean;
   actions: MenuActions;
+  onDropEntries?: (entries: UploadEntry[]) => void;
 }) {
   function handleKey(event: KeyboardEvent) {
     if (event.key === "Enter" || event.key === " ") {
@@ -277,8 +282,9 @@ function GridTile({
 
   if (mode === "small") {
     return (
-      <div
+      <DropDiv
         {...common}
+        onDropEntries={onDropEntries}
         className="group relative flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-light-outline-variant bg-light-surface-container-lowest py-1.5 pl-2.5 pr-1 transition-colors duration-state-change hover:border-light-primary hover:bg-light-surface-container-low"
       >
         <span className="flex h-8 w-8 shrink-0 items-center justify-center">{visual}</span>
@@ -289,14 +295,15 @@ function GridTile({
         {favoriteButton}
         {menuButton}
         {menu}
-      </div>
+      </DropDiv>
     );
   }
 
   if (mode === "photos") {
     return (
-      <div
+      <DropDiv
         {...common}
+        onDropEntries={onDropEntries}
         className="group relative flex min-w-0 cursor-pointer flex-col overflow-visible rounded-2xl border border-light-outline-variant bg-light-surface-container-lowest shadow-sm transition-all duration-state-change ease-state-change hover:-translate-y-0.5 hover:border-light-primary hover:shadow-md"
       >
         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-2xl bg-light-surface-container-low">
@@ -314,15 +321,16 @@ function GridTile({
         <div className="absolute left-2 top-2">{favoriteButton}</div>
         <div className="absolute right-2 top-2">{menuButton}</div>
         {menu}
-      </div>
+      </DropDiv>
     );
   }
 
   // medium / large: Explorer-style icon tile, name below.
   const large = mode === "large";
   return (
-    <div
+    <DropDiv
       {...common}
+      onDropEntries={onDropEntries}
       className={`group relative flex min-w-0 cursor-pointer flex-col items-center rounded-2xl border border-transparent text-center transition-colors duration-state-change hover:border-light-outline-variant hover:bg-light-surface-container-lowest hover:shadow-sm ${
         large ? "gap-2 p-3" : "gap-1.5 p-2.5"
       }`}
@@ -352,7 +360,7 @@ function GridTile({
       </div>
       <div className="absolute right-1.5 top-1.5">{menuButton}</div>
       {menu}
-    </div>
+    </DropDiv>
   );
 }
 
@@ -376,6 +384,7 @@ export function FileGrid({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<ActiveDialog | null>(null);
   const queryClient = useQueryClient();
+  const upload = useUploader(currentUserId);
 
   const isManager = userRole === "admin" || userRole === "manager";
 
@@ -612,6 +621,7 @@ export function FileGrid({
           onActivate={() => onOpenFolder(folder)}
           activateOnClick
           actions={actions}
+          onDropEntries={(entries) => upload(entries, folder.id)}
         />
       );
     });
@@ -711,7 +721,12 @@ export function FileGrid({
             downloadFolderMutation.isPending && downloadFolderMutation.variables?.id === folder.id;
 
           return (
-            <div key={folder.id} className="file-row" onClick={() => onOpenFolder(folder)}>
+            <DropDiv
+              key={folder.id}
+              className="file-row"
+              onClick={() => onOpenFolder(folder)}
+              onDropEntries={(entries) => upload(entries, folder.id)}
+            >
               <FolderTileIcon className="h-9 w-9 shrink-0" />
               <span className="mr-2 flex min-w-0 flex-1 items-center sm:mr-3">
                 <span className="truncate font-body text-body-md text-light-on-surface">{folder.name}</span>
@@ -786,7 +801,7 @@ export function FileGrid({
                 // The row already has inline download/lock buttons.
                 actions={{ ...actions, onDownload: undefined, onToggleLock: undefined }}
               />
-            </div>
+            </DropDiv>
           );
         })}
 

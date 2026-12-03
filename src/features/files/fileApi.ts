@@ -1,5 +1,7 @@
 import JSZip from "jszip";
+import { Upload, type DetailedError } from "tus-js-client";
 import { supabase } from "../../lib/supabaseClient";
+import { getAccessToken } from "../../lib/avestaId";
 import { STORAGE_BUCKET } from "../../lib/constants";
 import { listFolders, createFolder, getFolderPath } from "../folders/folderApi";
 import { logEvent } from "../eventLog/eventLogApi";
@@ -14,24 +16,76 @@ export async function listFiles(folderId: string | null): Promise<FileRow[]> {
   return data;
 }
 
+async function currentAccessToken(): Promise<string | null> {
+  if (import.meta.env.VITE_AVESTAID_ENABLED === "true") return getAccessToken();
+  return (await supabase.auth.getSession()).data.session?.access_token ?? null;
+}
+
+// Resumable (TUS) upload straight to Supabase Storage: reports byte progress,
+// survives flaky connections, and isn't capped at 5 GB like a single POST.
+export class UploadCancelledError extends Error {
+  constructor() {
+    super("Envio cancelado.");
+  }
+}
+
+function uploadToStorage(
+  file: File,
+  storagePath: string,
+  onProgress?: (loaded: number) => void,
+  signal?: AbortSignal,
+) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(new UploadCancelledError());
+    const upload = new Upload(file, {
+      endpoint: `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/upload/resumable`,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, "x-upsert": "false" },
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true,
+      chunkSize: 6 * 1024 * 1024, // Supabase requires exactly 6 MB chunks
+      metadata: {
+        bucketName: STORAGE_BUCKET,
+        objectName: storagePath,
+        contentType: file.type || "application/octet-stream",
+        cacheControl: "3600",
+      },
+      // Re-read the token on every chunk so long uploads outlive token refreshes.
+      onBeforeRequest: async (req) => {
+        req.setHeader("authorization", `Bearer ${await currentAccessToken()}`);
+      },
+      onProgress: (loaded) => onProgress?.(loaded),
+      onSuccess: () => resolve(),
+      onError: (err) => {
+        const status = (err as DetailedError).originalResponse?.getStatus();
+        if (status === 413 || /maximum allowed size|too large/i.test(err.message)) {
+          reject(new Error(`"${file.name}" é maior que o tamanho máximo permitido por arquivo.`));
+        } else {
+          reject(new Error(`Falha ao enviar "${file.name}".`));
+        }
+      },
+    });
+    // abort(true) also tells Storage to discard the partial upload.
+    signal?.addEventListener("abort", () => {
+      upload.abort(true).catch(() => {});
+      reject(new UploadCancelledError());
+    });
+    upload.start();
+  });
+}
+
 export async function uploadFile(
   file: File,
   folderId: string | null,
   ownerId: string,
+  onProgress?: (loaded: number) => void,
+  signal?: AbortSignal,
 ): Promise<FileRow> {
   const fileId = crypto.randomUUID();
   const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   const storagePath = `${ownerId}/${fileId}/${sanitizedName}`;
 
-  const { error: uploadError } = await supabase.storage
-    .from(STORAGE_BUCKET)
-    .upload(storagePath, file);
-  if (uploadError) {
-    if (/maximum allowed size|too large/i.test(uploadError.message)) {
-      throw new Error(`"${file.name}" é maior que o tamanho máximo permitido por arquivo.`);
-    }
-    throw uploadError;
-  }
+  await uploadToStorage(file, storagePath, onProgress, signal);
 
   const { data, error } = await supabase
     .from("files")
@@ -65,14 +119,21 @@ export async function uploadFile(
   return data;
 }
 
-// Uploads a whole local folder (selected via a <input webkitdirectory> picker),
-// recreating its subfolder structure under targetParentId before placing each
-// file where it belongs. Folders are looked up before creation so re-uploading
-// into an existing structure merges rather than duplicating folders.
-export async function uploadFolderFiles(
-  fileList: FileList,
+// A file plus its path relative to the upload target ("a.jpg" for a loose
+// file, "Pasta/Sub/a.jpg" for one that came inside a picked/dropped folder).
+export type UploadEntry = { file: File; path: string };
+
+// Uploads loose files and whole folders alike, recreating any subfolder
+// structure under targetParentId before placing each file where it belongs.
+// Folders are looked up before creation so re-uploading into an existing
+// structure merges rather than duplicating folders. onProgress receives the
+// bytes sent so far across the whole batch.
+export async function uploadEntries(
+  entries: UploadEntry[],
   targetParentId: string | null,
   ownerId: string,
+  onProgress?: (loadedBytes: number, current: UploadEntry, index: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   const folderCache = new Map<string, string | null>();
   folderCache.set("", targetParentId);
@@ -93,13 +154,44 @@ export async function uploadFolderFiles(
     return folder.id;
   }
 
-  for (const file of Array.from(fileList)) {
-    const relPath = file.webkitRelativePath || file.name;
-    const lastSlash = relPath.lastIndexOf("/");
-    const dir = lastSlash === -1 ? "" : relPath.slice(0, lastSlash);
+  let doneBytes = 0;
+  for (const [index, entry] of entries.entries()) {
+    const lastSlash = entry.path.lastIndexOf("/");
+    const dir = lastSlash === -1 ? "" : entry.path.slice(0, lastSlash);
+    if (signal?.aborted) throw new UploadCancelledError();
     const folderId = await ensureFolder(dir);
-    await uploadFile(file, folderId, ownerId);
+    onProgress?.(doneBytes, entry, index);
+    await uploadFile(entry.file, folderId, ownerId, (loaded) => onProgress?.(doneBytes + loaded, entry, index), signal);
+    doneBytes += entry.file.size;
   }
+}
+
+// Turns a drop into upload entries, walking into dropped folders (plain
+// dataTransfer.files only yields an empty placeholder for a folder).
+export async function entriesFromDrop(dataTransfer: DataTransfer): Promise<UploadEntry[]> {
+  // webkitGetAsEntry must be read synchronously, before the first await.
+  const roots = Array.from(dataTransfer.items)
+    .map((item) => item.webkitGetAsEntry?.())
+    .filter((entry): entry is FileSystemEntry => !!entry);
+  if (roots.length === 0) return Array.from(dataTransfer.files, (file) => ({ file, path: file.name }));
+
+  const out: UploadEntry[] = [];
+  async function walk(entry: FileSystemEntry, prefix: string): Promise<void> {
+    if (entry.isFile) {
+      const file = await new Promise<File>((res, rej) => (entry as FileSystemFileEntry).file(res, rej));
+      out.push({ file, path: prefix + file.name });
+      return;
+    }
+    const reader = (entry as FileSystemDirectoryEntry).createReader();
+    // readEntries returns children in batches (~100); keep reading until empty.
+    for (;;) {
+      const batch = await new Promise<FileSystemEntry[]>((res, rej) => reader.readEntries(res, rej));
+      if (batch.length === 0) break;
+      for (const child of batch) await walk(child, `${prefix}${entry.name}/`);
+    }
+  }
+  for (const root of roots) await walk(root, "");
+  return out;
 }
 
 export async function downloadFile(file: FileRow): Promise<void> {

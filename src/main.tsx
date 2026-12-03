@@ -6,6 +6,7 @@ import App from "./App.tsx";
 import { AuthProvider } from "./auth/AuthProvider.tsx";
 import { queryClient } from "./lib/queryClient.ts";
 import { ToastProvider } from "./components/ui/Toast.tsx";
+import { UploadProgressPanel } from "./features/files/uploadProgress.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -13,6 +14,7 @@ createRoot(document.getElementById("root")!).render(
       <ToastProvider>
         <AuthProvider>
           <App />
+          <UploadProgressPanel />
         </AuthProvider>
       </ToastProvider>
     </QueryClientProvider>

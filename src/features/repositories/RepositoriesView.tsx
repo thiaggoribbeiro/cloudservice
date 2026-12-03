@@ -19,6 +19,9 @@ import {
 } from "./repositoryApi";
 import { formatBytes } from "../../lib/format";
 import { RepositoryIcon, MoreIcon, PlusIcon } from "../../components/ui/icons";
+import { DropDiv } from "../files/UploadDropzone";
+import { useUploader } from "../files/uploadProgress";
+import type { UploadEntry } from "../files/fileApi";
 import type { CreateActionTarget, Folder, UserRole } from "../../types/domain";
 
 const GIB = 1073741824;
@@ -35,6 +38,7 @@ function RepositoryRow({
   onInvite,
   onRename,
   onDelete,
+  onDropEntries,
 }: {
   repository: RepositoryWithRoot;
   menuOpen: boolean;
@@ -43,6 +47,7 @@ function RepositoryRow({
   onInvite: () => void;
   onRename: () => void;
   onDelete: () => void;
+  onDropEntries?: (entries: UploadEntry[]) => void;
 }) {
   const queryClient = useQueryClient();
   const [quotaInput, setQuotaInput] = useState((repository.quota_bytes / GIB).toString());
@@ -73,7 +78,7 @@ function RepositoryRow({
   }
 
   return (
-    <div className="card flex min-w-0 flex-col gap-3 p-5">
+    <DropDiv className="card flex min-w-0 flex-col gap-3 p-5" onDropEntries={onDropEntries}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <button
           type="button"
@@ -178,7 +183,7 @@ function RepositoryRow({
           </button>
         )}
       </div>
-    </div>
+    </DropDiv>
   );
 }
 
@@ -199,6 +204,7 @@ export function RepositoriesView({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [repositoryDialog, setRepositoryDialog] = useState<RepositoryDialog | null>(null);
   const queryClient = useQueryClient();
+  const upload = useUploader(userId);
 
   const { data: repositories = [], isLoading } = useQuery({
     queryKey: ["repositories"],
@@ -321,6 +327,11 @@ export function RepositoriesView({
                 menuOpen={openMenuId === repository.id}
                 onToggleMenu={() => setOpenMenuId((current) => (current === repository.id ? null : repository.id))}
                 onOpen={() => openRepository(repository)}
+                onDropEntries={
+                  repository.root_folder
+                    ? (entries) => upload(entries, repository.root_folder!.id)
+                    : undefined
+                }
                 onInvite={() => requireRoot(repository, (repo) => setInviteTarget(repo.root_folder))}
                 onRename={() => {
                   setOpenMenuId(null);

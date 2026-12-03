@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useToast } from "../ui/Toast";
 import { StorageUsageIndicator } from "../../features/storageUsage/StorageUsageIndicator";
 import { CreateFolderDialog } from "../../features/folders/CreateFolderDialog";
-import { uploadFile, uploadFolderFiles } from "../../features/files/fileApi";
+import { useUploader } from "../../features/files/uploadProgress";
 import { useTheme } from "../../lib/useTheme";
 import {
   PlusIcon,
@@ -113,8 +111,7 @@ export function Sidebar({
   const [showCreateFolder, setShowCreateFolder] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
-  const queryClient = useQueryClient();
-  const showToast = useToast();
+  const upload = useUploader(userId);
 
   useEffect(() => {
     folderInputRef.current?.setAttribute("webkitdirectory", "");
@@ -142,32 +139,12 @@ export function Sidebar({
     return () => document.removeEventListener("keydown", handleKey);
   }, [open, onClose]);
 
-  function invalidateAfterUpload() {
-    queryClient.invalidateQueries({ queryKey: ["folderChildren"] });
-    queryClient.invalidateQueries({ queryKey: ["files"] });
-    queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
-    queryClient.invalidateQueries({ queryKey: ["repositoryUsage"] });
-    queryClient.invalidateQueries({ queryKey: ["folderLastModified"] });
-  }
-
-  async function handleFilesSelected(fileList: FileList) {
-    try {
-      for (const file of Array.from(fileList)) {
-        await uploadFile(file, uploadTargetFolderId, userId);
-      }
-    } catch (error) {
-      showToast("error", error instanceof Error ? error.message : "Não foi possível enviar o arquivo.");
-    }
-    invalidateAfterUpload();
-  }
-
-  async function handleFolderSelected(fileList: FileList) {
-    try {
-      await uploadFolderFiles(fileList, uploadTargetFolderId, userId);
-    } catch (error) {
-      showToast("error", error instanceof Error ? error.message : "Não foi possível enviar a pasta.");
-    }
-    invalidateAfterUpload();
+  function handleFilesPicked(fileList: FileList) {
+    // Folder picks carry webkitRelativePath ("Pasta/Sub/a.jpg"); loose files don't.
+    upload(
+      Array.from(fileList, (file) => ({ file, path: file.webkitRelativePath || file.name })),
+      uploadTargetFolderId,
+    );
   }
 
   // Picking a destination on the mobile drawer should also dismiss it.
@@ -280,7 +257,7 @@ export function Sidebar({
               aria-label="Carregar arquivos"
               className="hidden"
               onChange={(e) => {
-                if (e.target.files && e.target.files.length > 0) handleFilesSelected(e.target.files);
+                if (e.target.files && e.target.files.length > 0) handleFilesPicked(e.target.files);
                 e.target.value = "";
                 onClose();
               }}
@@ -292,7 +269,7 @@ export function Sidebar({
               aria-label="Carregar pasta"
               className="hidden"
               onChange={(e) => {
-                if (e.target.files && e.target.files.length > 0) handleFolderSelected(e.target.files);
+                if (e.target.files && e.target.files.length > 0) handleFilesPicked(e.target.files);
                 e.target.value = "";
                 onClose();
               }}

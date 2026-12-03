@@ -662,3 +662,17 @@
     transform: translateX(-16px);
   }
 }
+
+/* Light sweep across the upload progress bar. */
+.upload-shimmer {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  animation: upload-shimmer 1.4s linear infinite;
+}
+@keyframes upload-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
