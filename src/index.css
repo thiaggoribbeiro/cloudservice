@@ -724,13 +724,8 @@
   animation: splash-draw var(--dur) cubic-bezier(0.65, 0, 0.35, 1) var(--at) both;
 }
 .splash-shadow { animation: splash-fade-up 700ms ease-out 1100ms both; }
-.splash-name { margin: 0; line-height: 1; font-size: 44px; color: var(--color-light-on-surface); }
+.splash-name { margin: 0; line-height: 1; font-size: 44px; text-align: center; color: var(--color-light-on-surface); }
 .splash-name span { display: inline-block; }
-.splash-tagline {
-  margin: 10px 0 0; text-align: center; font-family: var(--font-body); font-size: 14px;
-  color: var(--color-light-on-surface-variant);
-  animation: splash-fade-up 500ms ease-out 1550ms both;
-}
 .splash-progress {
   width: 112px; height: 3px; border-radius: 9999px; overflow: hidden;
   background: var(--color-light-outline-variant);

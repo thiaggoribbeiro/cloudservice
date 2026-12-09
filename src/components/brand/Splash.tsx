@@ -23,11 +23,9 @@ const NAME = [
 
 export function Splash({
   ready,
-  tagline = "Seus arquivos, pastas e compartilhamentos num só lugar.",
 }: {
   /** true when the app (session + profile) is ready to show */
   ready: boolean;
-  tagline?: string;
 }) {
   const id = useId();
   const [minDone, setMinDone] = useState(reducedMotion);
@@ -103,23 +101,20 @@ export function Splash({
         </svg>
       </div>
 
-      <div>
-        <h1 className="splash-name font-brand" aria-label="AvestaCloud">
-          {NAME.map(({ ch, weight }, i) => (
-            <span
-              key={i}
-              aria-hidden="true"
-              style={{
-                fontWeight: weight,
-                animation: `splash-letter 520ms cubic-bezier(0.2, 0, 0, 1) ${1150 + i * 70}ms both`,
-              }}
-            >
-              {ch}
-            </span>
-          ))}
-        </h1>
-        <p className="splash-tagline">{tagline}</p>
-      </div>
+      <h1 className="splash-name font-brand" aria-label="AvestaCloud">
+        {NAME.map(({ ch, weight }, i) => (
+          <span
+            key={i}
+            aria-hidden="true"
+            style={{
+              fontWeight: weight,
+              animation: `splash-letter 520ms cubic-bezier(0.2, 0, 0, 1) ${1150 + i * 70}ms both`,
+            }}
+          >
+            {ch}
+          </span>
+        ))}
+      </h1>
 
       <div className="splash-progress" aria-hidden="true">
         <div />
