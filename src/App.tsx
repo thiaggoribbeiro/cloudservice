@@ -59,13 +59,8 @@ function App() {
     if (isGuest && view.kind === "home") setView({ kind: "shared" });
   }, [isGuest, view.kind]);
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-light-background">
-        <p className="font-body text-body-sm text-light-on-surface-variant">Carregando…</p>
-      </div>
-    );
-  }
+  // The AppSplash (main.tsx) covers this wait.
+  if (loading) return null;
 
   if (!session) {
     return <LoginForm />;

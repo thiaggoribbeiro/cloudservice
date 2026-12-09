@@ -109,7 +109,7 @@ export function EventLogView({ onNavigateFolder }: { onNavigateFolder: (path: Fo
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <Topbar path={[]} onNavigate={() => {}} title="Log de eventos" subtitle="Quem fez o quê, e quando, em todo o Cloud Service." />
+      <Topbar path={[]} onNavigate={() => {}} title="Log de eventos" subtitle="Quem fez o quê, e quando, em todo o AvestaCloud." />
 
       <div className="flex flex-wrap items-center gap-gutter-sm px-4 pb-4 sm:px-6">
         <select

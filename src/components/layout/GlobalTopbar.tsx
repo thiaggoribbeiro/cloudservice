@@ -1,3 +1,4 @@
+import { AvestaCloudLogo } from "../brand/AvestaCloudLogo";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabaseClient";
@@ -91,11 +92,7 @@ export function GlobalTopbar({
         className="shrink-0 rounded-lg transition-opacity duration-state-change hover:opacity-80 lg:hidden"
         aria-label="Ir para a página inicial"
       >
-        <img
-          src={theme === "dark" ? "/logo-dark.png" : "/logo-claro.png"}
-          alt="Cloud Service - Avesta"
-          className="h-8 w-auto"
-        />
+        <AvestaCloudLogo className="text-[20px]" />
       </button>
 
       <div ref={searchRef} className="relative order-3 w-full sm:order-none sm:w-auto sm:max-w-md sm:flex-1">

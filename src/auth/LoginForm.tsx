@@ -1,3 +1,4 @@
+import { AvestaCloudLogo } from "../components/brand/AvestaCloudLogo";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { MailIcon } from "../components/ui/icons";
@@ -52,7 +53,7 @@ function LocalLoginForm() {
           <div className="h-1 bg-light-primary" aria-hidden="true" />
           <div className="p-8 sm:p-10">
             <div className="flex justify-center pb-6">
-              <img src="/logo-login.png" alt="Cloud Service - Avesta" className="h-32 w-auto" />
+              <AvestaCloudLogo stacked />
             </div>
 
             <h1 className="text-center font-headline text-headline-md text-light-on-surface">Entrar na nuvem</h1>

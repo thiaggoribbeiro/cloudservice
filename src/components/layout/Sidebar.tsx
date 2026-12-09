@@ -1,8 +1,8 @@
+import { AvestaCloudLogo } from "../brand/AvestaCloudLogo";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { StorageUsageIndicator } from "../../features/storageUsage/StorageUsageIndicator";
 import { CreateFolderDialog } from "../../features/folders/CreateFolderDialog";
 import { useUploader } from "../../features/files/uploadProgress";
-import { useTheme } from "../../lib/useTheme";
 import {
   PlusIcon,
   UploadFileIcon,
@@ -96,7 +96,6 @@ export function Sidebar({
   onSelectRepositories: () => void;
   onSelectEventLog: () => void;
 }) {
-  const { theme } = useTheme();
   const currentFolderId = path.length ? path[path.length - 1].id : null;
   const isMyDrive = view.kind === "folder";
   const uploadTargetFolderId =
@@ -180,11 +179,7 @@ export function Sidebar({
             className="rounded-lg transition-opacity duration-state-change hover:opacity-80"
             aria-label="Ir para a página inicial"
           >
-            <img
-              src={theme === "dark" ? "/logo-dark.png" : "/logo-claro.png"}
-              alt="Cloud Service - Avesta"
-              className="h-10 w-auto"
-            />
+            <AvestaCloudLogo className="text-[22px]" />
           </button>
           <button type="button" onClick={onClose} className="btn-icon lg:hidden" aria-label="Fechar menu">
             <CloseIcon className="h-5 w-5" />

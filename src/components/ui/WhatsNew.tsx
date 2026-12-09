@@ -307,7 +307,7 @@ type Slide = { title: string; body: ReactNode; Scene: () => ReactNode; replayMs:
 
 const SLIDES: Slide[] = [
   {
-    title: "O Cloud Service está de cara nova",
+    title: "O AvestaCloud está de cara nova",
     body: "O menu agora fica fixo na lateral, a busca está no topo e o tema claro ou escuro se troca no botão ao lado do seu nome.",
     Scene: SceneLayout,
     replayMs: 6500,
